@@ -33,7 +33,7 @@ const WARDEN_SPEED: f32 = 2.6;
 const WARDEN_DASH_SPEED: f32 = 14.0;
 const WARDEN_KILLS: i32 = 10;
 const WARDENS_BEFORE_FINALE: i32 = 3;
-const ZINYAK_HP: f32 = 1500.0;
+const ZINYAK_HP: f32 = 800.0;
 const ZINYAK_DAMAGE: f32 = 16.0;
 
 const CLUSTERS_PER_LEVEL: i32 = 50;
