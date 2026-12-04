@@ -3,7 +3,9 @@ import pygame
 SCREEN_W = 1280
 SCREEN_H = 720
 FPS = 60
-TITLE = "SAINTS ROW IV: 2D SIMULATION"
+VERSION = "1.1"
+TITLE = "SAINTS ROW IV: 2D SIMULATION v{}".format(VERSION)
+THEMES = ("winter", "classic")
 
 WORLD_W = 9000
 GROUND_Y = 640
@@ -72,6 +74,40 @@ COLOR_ACCENT = (200, 120, 255)
 COLOR_UI_PANEL = (20, 10, 40)
 
 CITY_SEED = 20130820
+
+WINTER = {
+    "sky_top": (14, 22, 44),
+    "sky_bottom": (72, 104, 148),
+    "ground": (222, 232, 244),
+    "ground_line": (150, 195, 235),
+    "building": (52, 58, 82),
+    "building_dark": (40, 44, 66),
+    "window": (255, 214, 130),
+    "window_lit": (130, 200, 255),
+    "edge": (200, 225, 250),
+    "grid": (110, 150, 200),
+    "grid2": (90, 125, 175),
+    "skyline1": (26, 34, 58),
+    "skyline2": (38, 48, 76),
+    "snow_roof": (240, 246, 255),
+}
+
+CLASSIC = {
+    "sky_top": COLOR_BG_TOP,
+    "sky_bottom": COLOR_BG_BOTTOM,
+    "ground": COLOR_GROUND,
+    "ground_line": COLOR_GROUND_LINE,
+    "building": COLOR_BUILDING,
+    "building_dark": COLOR_BUILDING_DARK,
+    "window": COLOR_WINDOW,
+    "window_lit": COLOR_WINDOW_LIT,
+    "edge": COLOR_ACCENT,
+    "grid": (90, 40, 150),
+    "grid2": (70, 30, 120),
+    "skyline1": (20, 12, 42),
+    "skyline2": (32, 20, 54),
+    "snow_roof": COLOR_ACCENT,
+}
 
 
 def get_font(size):

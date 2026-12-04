@@ -48,12 +48,17 @@ class Hud:
         self.text(surface, self.font_tiny, hints, S.SCREEN_W // 2, S.SCREEN_H - 44, (200, 180, 230), center=True)
         self.text(surface, self.font_tiny, hints2, S.SCREEN_W // 2, S.SCREEN_H - 24, (200, 180, 230), center=True)
 
-    def draw_menu(self, surface):
+    def draw_menu(self, surface, theme="winter"):
         overlay = pygame.Surface((S.SCREEN_W, S.SCREEN_H), pygame.SRCALPHA)
-        overlay.fill((10, 5, 25, 180))
+        overlay.fill((10, 15, 30, 180) if theme == "winter" else (10, 5, 25, 180))
         surface.blit(overlay, (0, 0))
-        self.text(surface, self.font_big, "SAINTS ROW IV", S.SCREEN_W // 2, 190, S.COLOR_SAINTS, center=True)
-        self.text(surface, self.font_mid, "2D СИМУЛЯЦИЯ СТИЛПОРТА", S.SCREEN_W // 2, 250, S.COLOR_ACCENT, center=True)
+        self.text(surface, self.font_big, "SAINTS ROW IV", S.SCREEN_W // 2, 170, S.COLOR_SAINTS, center=True)
+        subtitle = "ЗИМНИЙ СТИЛПОРТ" if theme == "winter" else "2D СИМУЛЯЦИЯ СТИЛПОРТА"
+        color = (160, 210, 255) if theme == "winter" else S.COLOR_ACCENT
+        self.text(surface, self.font_mid, subtitle, S.SCREEN_W // 2, 235, color, center=True)
+        sel_w = "> ЗИМА <" if theme == "winter" else "  ЗИМА  "
+        sel_c = "> КЛАССИКА <" if theme == "classic" else "  КЛАССИКА  "
+        self.text(surface, self.font_small, f"1) {sel_w}    2) {sel_c}", S.SCREEN_W // 2, 305, (220, 220, 240), center=True)
         self.text(surface, self.font_small, "ENTER — начать   ESC — выход", S.SCREEN_W // 2, 360, S.COLOR_TEXT, center=True)
         lines = [
             "Суперсилы: Shift — супербег, W×3 — тройной прыжок,",
@@ -63,6 +68,7 @@ class Hud:
         ]
         for i, line in enumerate(lines):
             self.text(surface, self.font_tiny, line, S.SCREEN_W // 2, 440 + i * 30, (200, 185, 235), center=True)
+        self.text(surface, self.font_tiny, f"v{S.VERSION}", S.SCREEN_W - 60, S.SCREEN_H - 30, (150, 140, 180), center=True)
 
     def draw_pause(self, surface):
         overlay = pygame.Surface((S.SCREEN_W, S.SCREEN_H), pygame.SRCALPHA)

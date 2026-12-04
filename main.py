@@ -8,7 +8,7 @@ from enemies import Drone, Warden, spawn_wave
 from hud import Hud
 from objects import ParticleSystem, spawn_clusters, spawn_props
 from player import Player
-from world import Camera, City
+from world import Camera, City, Snow
 
 MENU = "menu"
 PLAYING = "playing"
@@ -25,12 +25,15 @@ class Game:
         self.hud = Hud()
         self.state = MENU
         self.running = True
+        self.theme = "winter"
         self.announce = ""
         self.announce_t = 0
+        self.prev_cam_x = 0
         self.reset_world()
 
     def reset_world(self):
-        self.city = City()
+        self.city = City(theme=self.theme)
+        self.snow = Snow() if self.theme == "winter" else None
         self.camera = Camera(self.city.world_w)
         start_x = 150
         self.player = Player(start_x, S.GROUND_Y - S.PLAYER_H - 4)
@@ -61,6 +64,12 @@ class Game:
                 if self.state == MENU:
                     if event.key == pygame.K_ESCAPE:
                         self.running = False
+                    elif event.key in (pygame.K_1, pygame.K_KP1):
+                        self.theme = "winter"
+                        self.reset_world()
+                    elif event.key in (pygame.K_2, pygame.K_KP2):
+                        self.theme = "classic"
+                        self.reset_world()
                     elif event.key == pygame.K_RETURN:
                         self.reset_world()
                         self.state = PLAYING
@@ -215,7 +224,13 @@ class Game:
 
     def update(self):
         if self.state != PLAYING:
+            if self.theme == "winter" and self.snow:
+                self.snow.update()
             return
+        cam_dx = self.camera.x - self.prev_cam_x
+        self.prev_cam_x = self.camera.x
+        if self.snow:
+            self.snow.update(cam_dx)
         mouse_pos = pygame.mouse.get_pos()
         keys = pygame.key.get_pressed()
         self.player.update(keys, mouse_pos, self.city, self.particles)
@@ -254,9 +269,13 @@ class Game:
         if self.state == MENU:
             self.city.draw_background(self.screen, self.camera)
             self.city.draw(self.screen, self.camera)
-            self.hud.draw_menu(self.screen)
+            if self.snow:
+                self.snow.draw(self.screen)
+            self.hud.draw_menu(self.screen, self.theme)
         else:
             self.draw_world()
+            if self.snow:
+                self.snow.draw(self.screen)
             self.hud.draw_game(
                 self.screen,
                 self.player,
