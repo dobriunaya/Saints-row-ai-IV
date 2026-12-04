@@ -29,9 +29,11 @@ class Game:
         self.announce = ""
         self.announce_t = 0
         self.prev_cam_x = 0
+        self.time_frames = 0
         self.reset_world()
 
     def reset_world(self):
+        self.time_frames = 0
         self.city = City(theme=self.theme)
         self.snow = Snow() if self.theme == "winter" else None
         self.camera = Camera(self.city.world_w)
@@ -231,6 +233,7 @@ class Game:
         self.prev_cam_x = self.camera.x
         if self.snow:
             self.snow.update(cam_dx)
+        self.time_frames += 1
         mouse_pos = pygame.mouse.get_pos()
         keys = pygame.key.get_pressed()
         self.player.update(keys, mouse_pos, self.city, self.particles)
@@ -285,11 +288,12 @@ class Game:
                 self.warden,
                 self.announce,
                 self.announce_t,
+                self.time_frames,
             )
             if self.state == PAUSED:
                 self.hud.draw_pause(self.screen)
             elif self.state == GAME_OVER:
-                self.hud.draw_game_over(self.screen, self.clusters, self.kills)
+                self.hud.draw_game_over(self.screen, self.clusters, self.kills, self.time_frames)
         pygame.display.flip()
 
     def run(self):

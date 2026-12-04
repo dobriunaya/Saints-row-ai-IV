@@ -28,7 +28,11 @@ class Hud:
         pygame.draw.rect(surface, color, (x, y, w * max(0, min(1, frac)), h), border_radius=4)
         pygame.draw.rect(surface, (240, 240, 255), (x, y, w, h), 2, border_radius=4)
 
-    def draw_game(self, surface, player, clusters, level, kills, warden, announce, announce_t):
+    def format_time(self, time_frames):
+        seconds = time_frames // S.FPS
+        return f"{seconds // 60}:{seconds % 60:02d}"
+
+    def draw_game(self, surface, player, clusters, level, kills, warden, announce, announce_t, time_frames=0):
         panel = pygame.Rect(12, 12, 340, 92)
         pygame.draw.rect(surface, (15, 8, 35), panel, border_radius=8)
         pygame.draw.rect(surface, S.COLOR_ACCENT, panel, 2, border_radius=8)
@@ -37,6 +41,10 @@ class Hud:
         self.text(surface, self.font_small, "КЛАСТЕРЫ", 28, 48, S.COLOR_CLUSTER)
         self.bar(surface, 130, 52, 200, 14, (clusters % S.CLUSTERS_PER_LEVEL) / S.CLUSTERS_PER_LEVEL, S.COLOR_CLUSTER)
         self.text(surface, self.font_tiny, f"Уровень {level}   Кластеры: {clusters}   Убито: {kills}", 28, 76, S.COLOR_ACCENT)
+        clock_panel = pygame.Rect(S.SCREEN_W - 172, 12, 160, 40)
+        pygame.draw.rect(surface, (15, 8, 35), clock_panel, border_radius=8)
+        pygame.draw.rect(surface, S.COLOR_ACCENT, clock_panel, 2, border_radius=8)
+        self.text(surface, self.font_mid, self.format_time(time_frames), S.SCREEN_W - 92, 32, S.COLOR_ENERGY, center=True)
         if warden:
             warden.draw(surface)
             self.text(surface, self.font_small, "ВОРДЕН", S.SCREEN_W // 2, 62, (255, 120, 120), center=True)
@@ -77,10 +85,11 @@ class Hud:
         self.text(surface, self.font_big, "ПАУЗА", S.SCREEN_W // 2, 300, S.COLOR_ACCENT, center=True)
         self.text(surface, self.font_small, "ESC — продолжить   R — заново", S.SCREEN_W // 2, 380, S.COLOR_TEXT, center=True)
 
-    def draw_game_over(self, surface, clusters, kills):
+    def draw_game_over(self, surface, clusters, kills, time_frames=0):
         overlay = pygame.Surface((S.SCREEN_W, S.SCREEN_H), pygame.SRCALPHA)
         overlay.fill((30, 5, 15, 200))
         surface.blit(overlay, (0, 0))
         self.text(surface, self.font_big, "СИМУЛЯЦИЯ ПРОВАЛЕНА", S.SCREEN_W // 2, 260, (255, 90, 90), center=True)
-        self.text(surface, self.font_small, f"Кластеры: {clusters}   Убито врагов: {kills}", S.SCREEN_W // 2, 340, S.COLOR_TEXT, center=True)
+        self.text(surface, self.font_small, f"Время в симуляции: {self.format_time(time_frames)}", S.SCREEN_W // 2, 320, S.COLOR_ENERGY, center=True)
+        self.text(surface, self.font_small, f"Кластеры: {clusters}   Убито врагов: {kills}", S.SCREEN_W // 2, 360, S.COLOR_TEXT, center=True)
         self.text(surface, self.font_small, "ENTER — заново   ESC — меню", S.SCREEN_W // 2, 420, S.COLOR_ACCENT, center=True)
