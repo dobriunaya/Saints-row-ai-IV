@@ -4,7 +4,7 @@ import sys
 import pygame
 
 import settings as S
-from enemies import Drone, Warden, spawn_wave
+from enemies import Drone, Warden, Zinyak, spawn_wave
 from hud import Hud
 from objects import ParticleSystem, spawn_clusters, spawn_props
 from player import Player
@@ -14,6 +14,7 @@ MENU = "menu"
 PLAYING = "playing"
 PAUSED = "paused"
 GAME_OVER = "game_over"
+VICTORY = "victory"
 
 
 class Game:
@@ -51,6 +52,8 @@ class Game:
         self.warden = None
         self.warden_pending = False
         self.next_warden = S.WARDEN_KILLS
+        self.wardens_defeated = 0
+        self.zinyak = None
         self.clusters_list = spawn_clusters(self.city)
         self.set_announce("ЗАЧИСТИ СИМУЛЯЦИЮ!")
 
@@ -91,6 +94,12 @@ class Game:
                         self.reset_world()
                         self.state = PLAYING
                 elif self.state == GAME_OVER:
+                    if event.key == pygame.K_RETURN:
+                        self.reset_world()
+                        self.state = PLAYING
+                    elif event.key == pygame.K_ESCAPE:
+                        self.state = MENU
+                elif self.state == VICTORY:
                     if event.key == pygame.K_RETURN:
                         self.reset_world()
                         self.state = PLAYING
@@ -137,6 +146,11 @@ class Game:
                 if self.warden and not self.warden.dead and pr.rect().colliderect(self.warden.rect):
                     self.warden.take_damage(pr.damage, self.particles)
                     pr.dead = True
+                z = self.zinyak
+                if z and not z.dead and pr.rect().colliderect(z.rect):
+                    if not z.invulnerable:
+                        z.take_damage(pr.damage, self.particles)
+                    pr.dead = True
             else:
                 if pr.rect().colliderect(p.rect):
                     if p.take_damage(pr.damage, self.particles) and p.dead:
@@ -162,6 +176,14 @@ class Game:
         if w and w.hit_cd > 0:
             w.hit_cd -= 1
 
+        z = self.zinyak
+        if z and not z.dead and z.hit_cd <= 0 and z.rect.colliderect(p.rect):
+            z.hit_cd = 40
+            if p.take_damage(S.ZINYAK_DAMAGE, self.particles) and p.dead:
+                self.state = GAME_OVER
+        if z and z.hit_cd > 0:
+            z.hit_cd -= 1
+
         for prop in self.props:
             if prop.thrown and abs(prop.vx) + abs(prop.vy) > 6:
                 for e in self.enemies:
@@ -173,6 +195,12 @@ class Game:
                             self.on_enemy_death(e)
                 if self.warden and not self.warden.dead and prop.rect.colliderect(self.warden.rect):
                     self.warden.take_damage(45, self.particles)
+                    prop.hp = 0
+                    prop.thrown = False
+                z = self.zinyak
+                if z and not z.dead and prop.rect.colliderect(z.rect):
+                    if not z.invulnerable:
+                        z.take_damage(45, self.particles)
                     prop.hp = 0
                     prop.thrown = False
 
@@ -188,6 +216,10 @@ class Game:
         slam_kills = p.slam_impact(self.enemies, self.particles, self.projectiles)
         if slam_kills:
             self.kills += slam_kills
+        z = self.zinyak
+        if z and not z.dead and p.slam_landed and z.rect.colliderect(p.rect.inflate(120, 160)):
+            if not z.invulnerable:
+                z.take_damage(60, self.particles)
 
         self.enemies = [e for e in self.enemies if not e.dead]
         self.props = [pr for pr in self.props if pr.hp > 0]
@@ -197,16 +229,33 @@ class Game:
         if self.warden and self.warden.dead:
             self.warden = None
             self.kills += 1
-            self.player.heal(40)
-            self.set_announce("ВОРДЕН ПОВЕРЖЕН!", 120)
-            for i in range(12):
-                x = self.player.rect.x + random.randint(-300, 300)
-                y = S.GROUND_Y - random.randint(40, 240)
-                from objects import Cluster
+            self.wardens_defeated += 1
+            if self.wardens_defeated >= S.WARDENS_BEFORE_FINALE:
+                self.player.heal(60)
+                self.set_announce("ЗИНЬЯК — ФИНАЛЬНЫЙ БОСС!", 180)
+                zx = max(50, min(S.WORLD_W - 120, self.player.rect.x + 600))
+                self.zinyak = Zinyak(zx)
+            else:
+                self.player.heal(40)
+                self.set_announce("ВОРДЕН ПОВЕРЖЕН!", 120)
+                for i in range(12):
+                    x = self.player.rect.x + random.randint(-300, 300)
+                    y = S.GROUND_Y - random.randint(40, 240)
+                    from objects import Cluster
 
-                self.clusters_list.append(Cluster(x, y))
+                    self.clusters_list.append(Cluster(x, y))
 
-        if not self.warden and not self.warden_pending and self.kills >= self.next_warden:
+        z = self.zinyak
+        if z and not z.dead and z.state == "shield" and not z.spawned_drones:
+            z.spawned_drones = True
+            for i in range(2):
+                self.enemies.append(Drone(max(0, z.rect.x - 150 + i * 300), z.rect.y + 60))
+
+        if z and z.dead and self.state == PLAYING:
+            self.kills += 1
+            self.state = VICTORY
+
+        if not self.zinyak and not self.warden and not self.warden_pending and self.wardens_defeated < S.WARDENS_BEFORE_FINALE and self.kills >= self.next_warden:
             self.warden_pending = True
             self.set_announce("ВОРДЕН ПРИБЫВАЕТ!", 90)
             wx = self.player.rect.x + random.choice([-700, 700])
@@ -242,6 +291,8 @@ class Game:
             e.update(self.player, self.city, self.projectiles)
         if self.warden:
             self.warden.update(self.player, self.city, self.projectiles)
+        if self.zinyak:
+            self.zinyak.update(self.player, self.city, self.projectiles)
         for pr in self.projectiles:
             pr.update()
         for prop in self.props:
@@ -262,6 +313,8 @@ class Game:
             e.draw(self.screen, self.camera)
         if self.warden:
             self.warden.draw(self.screen, self.camera)
+        if self.zinyak:
+            self.zinyak.draw(self.screen, self.camera)
         self.city.draw(self.screen, self.camera)
         self.player.draw(self.screen, self.camera)
         for pr in self.projectiles:
@@ -294,6 +347,8 @@ class Game:
                 self.hud.draw_pause(self.screen)
             elif self.state == GAME_OVER:
                 self.hud.draw_game_over(self.screen, self.clusters, self.kills, self.time_frames)
+            elif self.state == VICTORY:
+                self.hud.draw_victory(self.screen, self.clusters, self.kills, self.time_frames)
         pygame.display.flip()
 
     def run(self):

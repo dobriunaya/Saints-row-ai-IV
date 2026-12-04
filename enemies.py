@@ -268,3 +268,91 @@ def spawn_wave(world, player, kills, level):
         x = rnd.randint(max(0, int(player.rect.x) - 900), min(S.WORLD_W - 100, int(player.rect.x) + 900))
         enemies.append(Drone(x, rnd.randint(150, 420), level))
     return enemies
+
+
+class Zinyak(Enemy):
+    def __init__(self, x):
+        super().__init__(x, S.GROUND_Y - 460, 90, 120, S.ZINYAK_HP)
+        self.state = "hover"
+        self.state_t = 240
+        self.anim = 0.0
+        self.kind = "zinyak"
+        self.shoot_cd = 70
+        self.dir = 1
+        self.spawned_drones = False
+        self.invulnerable = False
+        self.damage = S.ZINYAK_DAMAGE
+
+    def update(self, player, world, projectiles):
+        if self.flash > 0:
+            self.flash -= 1
+        self.anim += 0.06
+        self.state_t -= 1
+        pcx = player.rect.centerx
+        self.dir = 1 if pcx > self.rect.centerx else -1
+        if self.state == "hover":
+            self.invulnerable = False
+            self.rect.x += int(self.dir * 2.0)
+            self.rect.y = int(S.GROUND_Y - 460 + math.sin(self.anim) * 40)
+            self.shoot_cd -= 1
+            if self.shoot_cd <= 0:
+                self.shoot_cd = 60
+                cx, cy = self.rect.center
+                for i in range(14):
+                    a = i / 14 * math.tau + self.anim
+                    projectiles.append(EnemyShot(cx, cy, math.cos(a) * 6, math.sin(a) * 6, 14))
+            if self.state_t <= 0:
+                self.state = "shield"
+                self.state_t = 180
+                self.invulnerable = True
+                self.spawned_drones = False
+        else:
+            self.invulnerable = True
+            self.rect.x += int(self.dir * 3.0)
+            self.rect.y = int(S.GROUND_Y - 400 + math.sin(self.anim * 2) * 25)
+            self.shoot_cd -= 1
+            if self.shoot_cd <= 0:
+                self.shoot_cd = 30
+                sx, sy = self.rect.centerx, self.rect.bottom
+                dx = pcx - sx
+                base = math.atan2(player.rect.centery - sy, dx)
+                for off in (-0.35, 0, 0.35):
+                    sp = 9.0
+                    projectiles.append(
+                        EnemyShot(sx, sy, math.cos(base + off) * sp, math.sin(base + off) * sp, 14)
+                    )
+            if self.state_t <= 0:
+                self.state = "hover"
+                self.state_t = 240
+        self.rect.x = max(0, min(S.WORLD_W - self.rect.w, self.rect.x))
+
+    def draw(self, surface, camera):
+        body = camera.apply(self.rect)
+        color = self.flash_color(S.COLOR_ZINYAK)
+        dark = self.flash_color(S.COLOR_ZINYAK_DARK)
+        if self.invulnerable:
+            pygame.draw.circle(surface, (120, 200, 255), body.center, int(self.rect.w * 0.95), 4)
+            glow = body.inflate(20, 20)
+            pygame.draw.ellipse(surface, (60, 120, 200), glow, 2)
+        head = pygame.Rect(body.centerx - 20, body.y, 40, 30)
+        pygame.draw.rect(surface, dark, head, border_radius=8)
+        pygame.draw.rect(surface, (255, 220, 100), (head.x + 6, head.y + 10, 28, 8), border_radius=3)
+        torso = pygame.Rect(body.centerx - 34, body.y + 30, 68, 60)
+        pygame.draw.rect(surface, color, torso, border_radius=8)
+        pygame.draw.rect(surface, dark, torso, 4, border_radius=8)
+        core = pygame.Rect(body.centerx - 12, body.y + 50, 24, 24)
+        pulse = 2 + int(abs(math.sin(self.anim * 2)) * 3)
+        pygame.draw.circle(surface, (255, 160, 60), core.center, 12 + pulse)
+        for i in range(2):
+            ax = body.centerx - 46 + i * 80
+            pygame.draw.rect(surface, dark, (ax, body.y + 34, 24, 56), border_radius=6)
+        cannon_x = body.centerx + self.dir * 30 - 10
+        pygame.draw.rect(surface, (70, 70, 90), (cannon_x, body.y + 90, 20, 34))
+        for i in range(2):
+            lx = body.centerx - 28 + i * 36
+            pygame.draw.rect(surface, dark, (lx, body.y + 90, 22, 30), border_radius=4)
+        bar_w = 420
+        bar = pygame.Rect((S.SCREEN_W - bar_w) // 2, 104, bar_w, 16)
+        pygame.draw.rect(surface, S.COLOR_HP_BACK, bar)
+        pygame.draw.rect(surface, (190, 90, 255), (bar.x, bar.y, bar.w * max(0, self.hp / self.max_hp), 16))
+        pygame.draw.rect(surface, (255, 220, 120), bar, 2)

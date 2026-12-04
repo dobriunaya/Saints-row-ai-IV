@@ -32,6 +32,9 @@ const WARDEN_HP: f32 = 420.0;
 const WARDEN_SPEED: f32 = 2.6;
 const WARDEN_DASH_SPEED: f32 = 14.0;
 const WARDEN_KILLS: i32 = 10;
+const WARDENS_BEFORE_FINALE: i32 = 3;
+const ZINYAK_HP: f32 = 1500.0;
+const ZINYAK_DAMAGE: f32 = 16.0;
 
 const CLUSTERS_PER_LEVEL: i32 = 50;
 const LEVEL_HEAL: f32 = 25.0;
@@ -723,12 +726,47 @@ struct Warden {
     hit_cd: i32,
 }
 
+struct Zinyak {
+    r: R,
+    state: i32,
+    state_t: i32,
+    anim: f32,
+    shoot_cd: i32,
+    dir: f32,
+    flash: i32,
+    hp: f32,
+    max_hp: f32,
+    hit_cd: i32,
+    invulnerable: bool,
+    spawned_drones: bool,
+}
+
+impl Zinyak {
+    fn new(x: f32) -> Self {
+        Zinyak {
+            r: R::new(x, GROUND_Y - 460.0, 90.0, 120.0),
+            state: 0,
+            state_t: 240,
+            anim: 0.0,
+            shoot_cd: 70,
+            dir: 1.0,
+            flash: 0,
+            hp: ZINYAK_HP,
+            max_hp: ZINYAK_HP,
+            hit_cd: 0,
+            invulnerable: false,
+            spawned_drones: false,
+        }
+    }
+}
+
 #[derive(PartialEq, Clone, Copy)]
 enum State {
     Menu,
     Playing,
     Paused,
     GameOver,
+    Victory,
 }
 
 struct Game {
@@ -740,6 +778,8 @@ struct Game {
     troopers: Vec<Trooper>,
     drones: Vec<Drone>,
     warden: Option<Warden>,
+    zinyak: Option<Zinyak>,
+    wardens_defeated: i32,
     props: Vec<Prop>,
     clusters: Vec<Cluster>,
     shots: Vec<Shot>,
@@ -766,6 +806,8 @@ impl Game {
             troopers: Vec::new(),
             drones: Vec::new(),
             warden: None,
+            zinyak: None,
+            wardens_defeated: 0,
             props: Vec::new(),
             clusters: Vec::new(),
             shots: Vec::new(),
@@ -791,6 +833,8 @@ impl Game {
         self.troopers.clear();
         self.drones.clear();
         self.warden = None;
+        self.zinyak = None;
+        self.wardens_defeated = 0;
         self.props.clear();
         self.clusters.clear();
         self.shots.clear();
@@ -1020,6 +1064,12 @@ impl Game {
                     w.flash = 8;
                 }
             }
+            if let Some(z) = &mut self.zinyak {
+                if ((z.r.cx() - cx).powi(2) + (z.r.cy() - cy).powi(2)).sqrt() < SLAM_RADIUS && !z.invulnerable {
+                    z.hp -= SLAM_DAMAGE;
+                    z.flash = 8;
+                }
+            }
             for s in self.shots.iter_mut() {
                 if ((s.x - cx).powi(2) + (s.y - cy).powi(2)).sqrt() < SLAM_RADIUS {
                     s.dead = true;
@@ -1176,6 +1226,78 @@ impl Game {
             w.r.x = w.r.x.max(0.0).min(self.city.world_w - w.r.w);
         }
 
+        if let Some(z) = &mut self.zinyak {
+            if z.flash > 0 {
+                z.flash -= 1;
+            }
+            if z.hit_cd > 0 {
+                z.hit_cd -= 1;
+            }
+            z.anim += 0.06;
+            z.state_t -= 1;
+            z.dir = if pcx > z.r.cx() { 1.0 } else { -1.0 };
+            match z.state {
+                0 => {
+                    z.invulnerable = false;
+                    z.r.x += z.dir * 2.0;
+                    z.r.y = GROUND_Y - 460.0 + z.anim.sin() * 40.0;
+                    z.shoot_cd -= 1;
+                    if z.shoot_cd <= 0 {
+                        z.shoot_cd = 60;
+                        let (sx, sy) = (z.r.cx(), z.r.cy());
+                        for i in 0..14 {
+                            let a = i as f32 / 14.0 * std::f32::consts::TAU + z.anim;
+                            self.shots.push(Shot {
+                                x: sx,
+                                y: sy,
+                                vx: a.cos() * 6.0,
+                                vy: a.sin() * 6.0,
+                                damage: 14.0,
+                                friendly: false,
+                                life: 160,
+                                dead: false,
+                            });
+                        }
+                    }
+                    if z.state_t <= 0 {
+                        z.state = 1;
+                        z.state_t = 180;
+                        z.invulnerable = true;
+                        z.spawned_drones = false;
+                    }
+                }
+                _ => {
+                    z.invulnerable = true;
+                    z.r.x += z.dir * 3.0;
+                    z.r.y = GROUND_Y - 400.0 + (z.anim * 2.0).sin() * 25.0;
+                    z.shoot_cd -= 1;
+                    if z.shoot_cd <= 0 {
+                        z.shoot_cd = 30;
+                        let (sx, sy) = (z.r.cx(), z.r.bottom());
+                        let base = (pcy - sy).atan2(pcx - sx);
+                        for off in [-0.35f32, 0.0, 0.35] {
+                            let sp = 9.0;
+                            self.shots.push(Shot {
+                                x: sx,
+                                y: sy,
+                                vx: (base + off).cos() * sp,
+                                vy: (base + off).sin() * sp,
+                                damage: 14.0,
+                                friendly: false,
+                                life: 160,
+                                dead: false,
+                            });
+                        }
+                    }
+                    if z.state_t <= 0 {
+                        z.state = 0;
+                        z.state_t = 240;
+                    }
+                }
+            }
+            z.r.x = z.r.x.max(0.0).min(self.city.world_w - z.r.w);
+        }
+
         for s in self.shots.iter_mut() {
             s.update();
         }
@@ -1227,6 +1349,17 @@ impl Game {
                         }
                     }
                 }
+                if !s.dead {
+                    if let Some(z) = &mut self.zinyak {
+                        if s.rect().hits(&z.r) {
+                            if !z.invulnerable {
+                                z.hp -= s.damage;
+                                z.flash = 8;
+                            }
+                            s.dead = true;
+                        }
+                    }
+                }
             }
         }
 
@@ -1252,6 +1385,12 @@ impl Game {
                 self.player.take_damage(18.0, &mut self.particles);
             }
         }
+        if let Some(z) = &mut self.zinyak {
+            if z.hit_cd == 0 && !self.player.dead && z.r.hits(&pr) {
+                z.hit_cd = 40;
+                self.player.take_damage(ZINYAK_DAMAGE, &mut self.particles);
+            }
+        }
 
         for prop in self.props.iter_mut() {
             if prop.thrown && (prop.vx.abs() + prop.vy.abs()) > 6.0 {
@@ -1269,6 +1408,18 @@ impl Game {
                         if prop.r.hits(&w.r) {
                             w.hp -= 45.0;
                             w.flash = 8;
+                            prop.thrown = false;
+                            prop.dead = true;
+                        }
+                    }
+                }
+                if prop.thrown {
+                    if let Some(z) = &mut self.zinyak {
+                        if prop.r.hits(&z.r) {
+                            if !z.invulnerable {
+                                z.hp -= 45.0;
+                                z.flash = 8;
+                            }
                             prop.thrown = false;
                             prop.dead = true;
                         }
@@ -1308,18 +1459,66 @@ impl Game {
             if w.hp <= 0.0 {
                 self.warden = None;
                 self.kills += 1;
-                self.player.hp = (self.player.hp + 40.0).min(PLAYER_HP);
-                self.set_announce("ВОРДЕН ПОВЕРЖЕН!", 120);
-                for _ in 0..12 {
-                    self.clusters.push(Cluster::new(
-                        self.player.r.x + rand::gen_range(-300.0, 300.0),
-                        GROUND_Y - rand::gen_range(40.0, 240.0),
-                    ));
+                self.wardens_defeated += 1;
+                if self.wardens_defeated >= WARDENS_BEFORE_FINALE {
+                    self.player.hp = (self.player.hp + 60.0).min(PLAYER_HP);
+                    self.set_announce("ЗИНЬЯК — ФИНАЛЬНЫЙ БОСС!", 180);
+                    let zx = (self.player.r.x + 600.0).clamp(50.0, self.city.world_w - 120.0);
+                    self.zinyak = Some(Zinyak::new(zx));
+                } else {
+                    self.player.hp = (self.player.hp + 40.0).min(PLAYER_HP);
+                    self.set_announce("ВОРДЕН ПОВЕРЖЕН!", 120);
+                    for _ in 0..12 {
+                        self.clusters.push(Cluster::new(
+                            self.player.r.x + rand::gen_range(-300.0, 300.0),
+                            GROUND_Y - rand::gen_range(40.0, 240.0),
+                        ));
+                    }
                 }
             }
         }
 
-        if self.warden.is_none() && self.kills >= self.next_warden {
+        let mut shield_drones = false;
+        if let Some(z) = &self.zinyak {
+            if z.hp > 0.0 && z.state == 1 && !z.spawned_drones {
+                shield_drones = true;
+            }
+        }
+        if shield_drones {
+            if let Some(z) = &mut self.zinyak {
+                z.spawned_drones = true;
+                let (zx, zy) = (z.r.x, z.r.y);
+                for i in 0..2 {
+                    self.drones.push(Drone {
+                        r: R::new((zx - 150.0 + i as f32 * 300.0).max(0.0), zy + 60.0, 36.0, 24.0),
+                        base_y: zy + 60.0,
+                        t: 0.0,
+                        diving: false,
+                        dive_vx: 0.0,
+                        dive_vy: 0.0,
+                        flash: 0,
+                        hp: DRONE_HP,
+                        max_hp: DRONE_HP,
+                        hit_cd: 0,
+                        damage: 14.0,
+                    });
+                }
+            }
+        }
+
+        if let Some(z) = &self.zinyak {
+            if z.hp <= 0.0 {
+                self.zinyak = None;
+                self.kills += 1;
+                self.state = State::Victory;
+            }
+        }
+
+        if self.zinyak.is_none()
+            && self.warden.is_none()
+            && self.wardens_defeated < WARDENS_BEFORE_FINALE
+            && self.kills >= self.next_warden
+        {
             self.set_announce("ВОРДЕН ПРИБЫВАЕТ!", 90);
             let wx = (self.player.r.x + if rand::gen_range(0.0, 1.0) < 0.5 { -700.0 } else { 700.0 })
                 .clamp(50.0, self.city.world_w - 120.0);
@@ -1412,6 +1611,34 @@ impl Game {
             draw_rectangle(bx, 84.0, bw * (w.hp / w.max_hp).max(0.0), 14.0, rgb(230, 50, 70));
             draw_rectangle_lines(bx, 84.0, bw, 14.0, 2.0, rgb(255, 200, 200));
             text_c(font, "ВОРДЕН", screen_width() * 0.5, 70.0, 30.0, rgb(255, 120, 120));
+        }
+        if let Some(z) = &self.zinyak {
+            let x = z.r.x - self.cam;
+            let body_c = if z.flash > 0 { rgb(255, 255, 255) } else { rgb(150, 60, 220) };
+            let dark_c = if z.flash > 0 { rgb(255, 255, 255) } else { rgb(90, 30, 140) };
+            if z.invulnerable {
+                draw_circle_lines(x + z.r.w * 0.5, z.r.cy(), z.r.w * 0.95, 4.0, rgb(120, 200, 255));
+            }
+            draw_rectangle(x + z.r.w * 0.5 - 20.0, z.r.y, 40.0, 30.0, dark_c);
+            draw_rectangle(x + z.r.w * 0.5 - 14.0, z.r.y + 10.0, 28.0, 8.0, rgb(255, 220, 100));
+            draw_rectangle(x + z.r.w * 0.5 - 34.0, z.r.y + 30.0, 68.0, 60.0, body_c);
+            draw_rectangle_lines(x + z.r.w * 0.5 - 34.0, z.r.y + 30.0, 68.0, 60.0, 4.0, dark_c);
+            let pulse = 2.0 + (z.anim * 2.0).sin().abs() * 3.0;
+            draw_circle(x + z.r.w * 0.5, z.r.y + 62.0, 12.0 + pulse, rgb(255, 160, 60));
+            for i in 0..2 {
+                let ax = x + z.r.w * 0.5 - 46.0 + i as f32 * 80.0;
+                draw_rectangle(ax, z.r.y + 34.0, 24.0, 56.0, dark_c);
+            }
+            draw_rectangle(x + z.r.w * 0.5 + z.dir * 30.0 - 10.0, z.r.y + 90.0, 20.0, 34.0, rgb(70, 70, 90));
+            for i in 0..2 {
+                let lx = x + z.r.w * 0.5 - 28.0 + i as f32 * 36.0;
+                draw_rectangle(lx, z.r.y + 90.0, 22.0, 30.0, dark_c);
+            }
+            let bw = 420.0;
+            let bx = (screen_width() - bw) * 0.5;
+            draw_rectangle(bx, 104.0, bw, 16.0, rgb(60, 20, 20));
+            draw_rectangle(bx, 104.0, bw * (z.hp / z.max_hp).max(0.0), 16.0, rgb(190, 90, 255));
+            draw_rectangle_lines(bx, 104.0, bw, 16.0, 2.0, rgb(255, 220, 120));
         }
         self.city.draw(self.cam);
         self.player.draw(self.cam);
@@ -1526,7 +1753,7 @@ fn draw_hud(g: &Game, font: &Font) {
 
 fn window_conf() -> Conf {
     Conf {
-        window_title: "SAINTS ROW IV: 2D SIMULATION v1.5 — Rust Engine".to_owned(),
+        window_title: "SAINTS ROW IV: 2D SIMULATION v1.6 — Rust Engine".to_owned(),
         window_width: 1280,
         window_height: 720,
         ..Default::default()
@@ -1584,13 +1811,14 @@ async fn main() {
                     "S в воздухе — удар о землю, ЛКМ — бласт, E — телекинез.",
                     "Собирай кластеры данных и зачищай город от зинов.",
                     "Каждые 10 убийств приходит Ворден.",
+                    "Победи 3 Ворденов — и явится сам Зиньяк.",
                 ];
                 for (i, l) in lines.iter().enumerate() {
                     text_c(&font, l, screen_width() * 0.5, 445.0 + i as f32 * 30.0, 16.0, rgb(200, 185, 235));
                 }
                 text_c(
                     &font,
-                    "Rust Engine · v1.5",
+                    "Rust Engine · v1.6",
                     screen_width() - 100.0,
                     screen_height() - 20.0,
                     16.0,
@@ -1698,6 +1926,41 @@ async fn main() {
                 let stats = format!("Кластеры: {}   Убито врагов: {}", game.cluster_count, game.kills);
                 text_c(&font, &stats, screen_width() * 0.5, 370.0, 20.0, rgb(240, 230, 255));
                 text_c(&font, "ENTER — заново   ESC — меню", screen_width() * 0.5, 430.0, 20.0, rgb(200, 120, 255));
+                if is_key_pressed(KeyCode::Enter) {
+                    let theme = game.theme;
+                    game = Game::new(theme);
+                    game.state = State::Playing;
+                }
+                if is_key_pressed(KeyCode::Escape) {
+                    let theme = game.theme;
+                    game = Game::new(theme);
+                    game.state = State::Menu;
+                }
+            }
+            State::Victory => {
+                game.draw_playing(&font);
+                draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::from_rgba(25, 5, 45, 200));
+                text_c(&font, "ЗИНЬЯК ПОВЕРЖЕН!", screen_width() * 0.5, 190.0, 52.0, rgb(150, 60, 220));
+                let lines = [
+                    "Босс в силовой броне сокрушил Зиньяка",
+                    "и стал новым императором Зинов.",
+                    "Хорошая концовка: технология времени Зинов",
+                    "вернет Землю из разрушения.",
+                ];
+                for (i, l) in lines.iter().enumerate() {
+                    text_c(&font, l, screen_width() * 0.5, 260.0 + i as f32 * 34.0, 20.0, rgb(225, 205, 255));
+                }
+                text_c(&font, "SAINTS ROW IV — ПРОЙДЕНО!", screen_width() * 0.5, 450.0, 30.0, rgb(255, 220, 120));
+                let seconds = game.time_frames / 60;
+                let stats = format!(
+                    "Время: {}:{:02}   Кластеры: {}   Убито: {}",
+                    seconds / 60,
+                    seconds % 60,
+                    game.cluster_count,
+                    game.kills
+                );
+                text_c(&font, &stats, screen_width() * 0.5, 505.0, 20.0, rgb(120, 240, 255));
+                text_c(&font, "ENTER — новая симуляция   ESC — меню", screen_width() * 0.5, 560.0, 20.0, rgb(200, 120, 255));
                 if is_key_pressed(KeyCode::Enter) {
                     let theme = game.theme;
                     game = Game::new(theme);

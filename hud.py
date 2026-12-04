@@ -73,6 +73,7 @@ class Hud:
             "S в воздухе — удар о землю, ЛКМ — бласт, E — телекинез.",
             "Собирай кластеры данных и зачищай город от зинов.",
             "Каждые 10 убийств приходит Ворден.",
+            "Победи 3 Ворденов — и явится сам Зиньяк.",
         ]
         for i, line in enumerate(lines):
             self.text(surface, self.font_tiny, line, S.SCREEN_W // 2, 440 + i * 30, (200, 185, 235), center=True)
@@ -93,3 +94,21 @@ class Hud:
         self.text(surface, self.font_small, f"Время в симуляции: {self.format_time(time_frames)}", S.SCREEN_W // 2, 320, S.COLOR_ENERGY, center=True)
         self.text(surface, self.font_small, f"Кластеры: {clusters}   Убито врагов: {kills}", S.SCREEN_W // 2, 360, S.COLOR_TEXT, center=True)
         self.text(surface, self.font_small, "ENTER — заново   ESC — меню", S.SCREEN_W // 2, 420, S.COLOR_ACCENT, center=True)
+
+    def draw_victory(self, surface, clusters, kills, time_frames=0):
+        overlay = pygame.Surface((S.SCREEN_W, S.SCREEN_H), pygame.SRCALPHA)
+        overlay.fill((25, 5, 45, 200))
+        surface.blit(overlay, (0, 0))
+        self.text(surface, self.font_big, "ЗИНЬЯК ПОВЕРЖЕН!", S.SCREEN_W // 2, 180, S.COLOR_ZINYAK, center=True)
+        lines = [
+            "Босс в силовой броне сокрушил Зиньяка",
+            "и стал новым императором Зинов.",
+            "",
+            "Хорошая концовка: технология времени Зинов",
+            "вернет Землю из разрушения.",
+        ]
+        for i, line in enumerate(lines):
+            self.text(surface, self.font_small, line, S.SCREEN_W // 2, 250 + i * 34, (225, 205, 255), center=True)
+        self.text(surface, self.font_mid, "SAINTS ROW IV — ПРОЙДЕНО!", S.SCREEN_W // 2, 450, (255, 220, 120), center=True)
+        self.text(surface, self.font_small, f"Время: {self.format_time(time_frames)}   Кластеры: {clusters}   Убито: {kills}", S.SCREEN_W // 2, 505, S.COLOR_ENERGY, center=True)
+        self.text(surface, self.font_small, "ENTER — новая симуляция   ESC — меню", S.SCREEN_W // 2, 560, S.COLOR_ACCENT, center=True)

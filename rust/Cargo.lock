@@ -258,7 +258,7 @@ checksum = "5a651516ddc9168ebd67b24afd085a718be02f8858fe406591b013d101ce2f40"
 
 [[package]]
 name = "saints-row-iv-2d"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "macroquad",
 ]
