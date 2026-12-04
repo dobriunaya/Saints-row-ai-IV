@@ -297,12 +297,19 @@ class Game:
         pygame.display.flip()
 
     def run(self):
-        while self.running:
-            self.handle_events()
-            self.update()
-            self.draw()
-            self.clock.tick(S.FPS)
-        pygame.quit()
+        try:
+            while self.running:
+                self.handle_events()
+                self.update()
+                self.draw()
+                self.clock.tick(S.FPS)
+        except KeyboardInterrupt:
+            pass
+        except pygame.error as e:
+            print("Ошибка отображения, симуляция остановлена:", e)
+        finally:
+            pygame.quit()
+        print(f"Симуляция завершена. Кластеры: {self.clusters}, убито: {self.kills}. Спасибо, Босс!")
         sys.exit(0)
 
 
