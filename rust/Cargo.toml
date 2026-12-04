@@ -1,0 +1,10 @@
+[package]
+name = "saints-row-iv-2d"
+version = "1.5.0"
+edition = "2021"
+
+[dependencies]
+macroquad = "0.4"
+
+[profile.release]
+opt-level = 3

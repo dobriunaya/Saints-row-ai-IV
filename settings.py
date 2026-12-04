@@ -3,7 +3,7 @@ import pygame
 SCREEN_W = 1280
 SCREEN_H = 720
 FPS = 60
-VERSION = "1.4"
+VERSION = "1.5"
 TITLE = "SAINTS ROW IV: 2D SIMULATION v{}".format(VERSION)
 THEMES = ("winter", "classic")
 
